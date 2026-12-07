@@ -1,0 +1,28 @@
+"""Black-Scholes prices for European calls and puts with a continuous dividend yield."""
+
+import numpy as np
+from scipy.stats import norm
+
+
+def _d1_d2(S, K, r, q, sigma, T):
+    """d1 and d2 from the Black-Scholes formula.
+
+    d1 = [ln(S/K) + (r - q + sigma^2/2) T] / (sigma sqrt(T))
+    d2 = d1 - sigma sqrt(T)
+    """
+    vol_sqrt_t = sigma * np.sqrt(T)
+    d1 = (np.log(S / K) + (r - q + 0.5 * sigma**2) * T) / vol_sqrt_t
+    d2 = d1 - vol_sqrt_t
+    return d1, d2
+
+
+def bs_call(S, K, r, q, sigma, T):
+    """European call: S e^{-qT} N(d1) - K e^{-rT} N(d2)."""
+    d1, d2 = _d1_d2(S, K, r, q, sigma, T)
+    return S * np.exp(-q * T) * norm.cdf(d1) - K * np.exp(-r * T) * norm.cdf(d2)
+
+
+def bs_put(S, K, r, q, sigma, T):
+    """European put: K e^{-rT} N(-d2) - S e^{-qT} N(-d1)."""
+    d1, d2 = _d1_d2(S, K, r, q, sigma, T)
+    return K * np.exp(-r * T) * norm.cdf(-d2) - S * np.exp(-q * T) * norm.cdf(-d1)
