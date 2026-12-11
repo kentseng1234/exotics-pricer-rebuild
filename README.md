@@ -8,7 +8,7 @@ A pricing engine, written in Python from a blank folder, for three exotic equity
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python -m pytest
+pytest
 ```
 
-Running pytest as `python -m pytest` from the repo root puts the root on the import path, so the tests can `import pricers`.
+`pytest.ini` puts the repo root on the import path, so the tests can `import pricers` without needing `python -m pytest`.
