@@ -10,6 +10,9 @@ def _d1_d2(S, K, r, q, sigma, T):
     d1 = [ln(S/K) + (r - q + sigma^2/2) T] / (sigma sqrt(T))
     d2 = d1 - sigma sqrt(T)
     """
+    for name, value in (("S", S), ("K", K), ("sigma", sigma), ("T", T)):
+        if np.any(np.asarray(value) <= 0):
+            raise ValueError(f"{name} must be positive, got {value}")
     vol_sqrt_t = sigma * np.sqrt(T)
     d1 = (np.log(S / K) + (r - q + 0.5 * sigma**2) * T) / vol_sqrt_t
     d2 = d1 - vol_sqrt_t

@@ -33,3 +33,20 @@ def test_call_tends_to_intrinsic_as_expiry_shrinks(strike):
 def test_call_tends_to_discounted_intrinsic_as_vol_shrinks(strike):
     expected = max(S0 - strike * np.exp(-R * T), 0.0)
     assert bs_call(S0, strike, R, Q, 1e-10, T) == pytest.approx(expected, abs=1e-6)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"S": 0.0},
+        {"K": -100.0},
+        {"sigma": 0.0},
+        {"T": -1.0},
+    ],
+)
+def test_rejects_non_positive_inputs(bad):
+    args = {"S": S0, "K": K, "r": R, "q": Q, "sigma": SIGMA, "T": T} | bad
+    with pytest.raises(ValueError):
+        bs_call(**args)
+    with pytest.raises(ValueError):
+        bs_put(**args)
