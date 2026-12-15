@@ -50,3 +50,16 @@ def test_rejects_non_positive_inputs(bad):
         bs_call(**args)
     with pytest.raises(ValueError):
         bs_put(**args)
+
+
+def test_prices_a_strike_array_in_one_call():
+    strikes = np.array([80.0, 90.0, 100.0, 110.0, 120.0])
+    calls = bs_call(S0, strikes, R, Q, SIGMA, T)
+    puts = bs_put(S0, strikes, R, Q, SIGMA, T)
+    assert calls.shape == strikes.shape
+    for k, c, p in zip(strikes, calls, puts):
+        assert c == pytest.approx(bs_call(S0, k, R, Q, SIGMA, T), abs=1e-12)
+        assert p == pytest.approx(bs_put(S0, k, R, Q, SIGMA, T), abs=1e-12)
+    # Calls fall and puts rise as the strike goes up.
+    assert np.all(np.diff(calls) < 0)
+    assert np.all(np.diff(puts) > 0)
