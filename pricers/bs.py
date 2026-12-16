@@ -29,3 +29,13 @@ def bs_put(S, K, r, q, sigma, T):
     """European put: K e^{-rT} N(-d2) - S e^{-qT} N(-d1)."""
     d1, d2 = _d1_d2(S, K, r, q, sigma, T)
     return K * np.exp(-r * T) * norm.cdf(-d2) - S * np.exp(-q * T) * norm.cdf(-d1)
+
+
+def bs_delta(S, K, r, q, sigma, T, kind="call"):
+    """Sensitivity of the price to the spot: e^{-qT} N(d1) for a call, -e^{-qT} N(-d1) for a put."""
+    d1, _ = _d1_d2(S, K, r, q, sigma, T)
+    if kind == "call":
+        return np.exp(-q * T) * norm.cdf(d1)
+    if kind == "put":
+        return -np.exp(-q * T) * norm.cdf(-d1)
+    raise ValueError(f"kind must be 'call' or 'put', got {kind!r}")

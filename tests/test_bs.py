@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from pricers.bs import bs_call, bs_put
+from pricers.bs import bs_call, bs_delta, bs_put
 
 # Math 4560 base case
 S0, K, R, Q, SIGMA, T = 100.0, 100.0, 0.05, 0.0, 0.25, 1.0
@@ -63,3 +63,16 @@ def test_prices_a_strike_array_in_one_call():
     # Calls fall and puts rise as the strike goes up.
     assert np.all(np.diff(calls) < 0)
     assert np.all(np.diff(puts) > 0)
+
+
+@pytest.mark.parametrize("kind, pricer", [("call", bs_call), ("put", bs_put)])
+def test_delta_matches_a_finite_difference(kind, pricer):
+    h = 1e-4
+    bumped = (pricer(S0 + h, K, R, Q, SIGMA, T) - pricer(S0 - h, K, R, Q, SIGMA, T)) / (2 * h)
+    assert bs_delta(S0, K, R, Q, SIGMA, T, kind) == pytest.approx(bumped, abs=1e-7)
+
+
+def test_call_delta_minus_put_delta_is_the_dividend_discount():
+    q = 0.02
+    gap = bs_delta(S0, K, R, q, SIGMA, T, "call") - bs_delta(S0, K, R, q, SIGMA, T, "put")
+    assert gap == pytest.approx(np.exp(-q * T), abs=1e-12)
