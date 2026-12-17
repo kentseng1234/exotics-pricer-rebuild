@@ -39,3 +39,12 @@ def bs_delta(S, K, r, q, sigma, T, kind="call"):
     if kind == "put":
         return -np.exp(-q * T) * norm.cdf(-d1)
     raise ValueError(f"kind must be 'call' or 'put', got {kind!r}")
+
+
+def bs_vega(S, K, r, q, sigma, T):
+    """Sensitivity of the price to the volatility: S e^{-qT} phi(d1) sqrt(T), the same for calls and puts.
+
+    Returned per unit of sigma, so divide by 100 for the change per vol point.
+    """
+    d1, _ = _d1_d2(S, K, r, q, sigma, T)
+    return S * np.exp(-q * T) * norm.pdf(d1) * np.sqrt(T)

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from pricers.bs import bs_call, bs_delta, bs_put
+from pricers.bs import bs_call, bs_delta, bs_put, bs_vega
 
 # Math 4560 base case
 S0, K, R, Q, SIGMA, T = 100.0, 100.0, 0.05, 0.0, 0.25, 1.0
@@ -76,3 +76,16 @@ def test_call_delta_minus_put_delta_is_the_dividend_discount():
     q = 0.02
     gap = bs_delta(S0, K, R, q, SIGMA, T, "call") - bs_delta(S0, K, R, q, SIGMA, T, "put")
     assert gap == pytest.approx(np.exp(-q * T), abs=1e-12)
+
+
+@pytest.mark.parametrize("pricer", [bs_call, bs_put])
+def test_vega_matches_a_finite_difference(pricer):
+    h = 1e-5
+    bumped = (pricer(S0, K, R, Q, SIGMA + h, T) - pricer(S0, K, R, Q, SIGMA - h, T)) / (2 * h)
+    assert bs_vega(S0, K, R, Q, SIGMA, T) == pytest.approx(bumped, abs=1e-6)
+
+
+def test_vega_is_largest_near_the_money():
+    strikes = np.array([60.0, 80.0, 100.0, 120.0, 140.0])
+    vegas = bs_vega(S0, strikes, R, Q, SIGMA, T)
+    assert np.argmax(vegas) == 2
