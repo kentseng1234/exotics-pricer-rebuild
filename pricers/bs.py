@@ -48,3 +48,9 @@ def bs_vega(S, K, r, q, sigma, T):
     """
     d1, _ = _d1_d2(S, K, r, q, sigma, T)
     return S * np.exp(-q * T) * norm.pdf(d1) * np.sqrt(T)
+
+
+def bs_gamma(S, K, r, q, sigma, T):
+    """Sensitivity of delta to the spot: e^{-qT} phi(d1) / (S sigma sqrt(T)), the same for calls and puts."""
+    d1, _ = _d1_d2(S, K, r, q, sigma, T)
+    return np.exp(-q * T) * norm.pdf(d1) / (S * sigma * np.sqrt(T))

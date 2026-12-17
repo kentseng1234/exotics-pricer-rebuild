@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from pricers.bs import bs_call, bs_delta, bs_put, bs_vega
+from pricers.bs import bs_call, bs_delta, bs_gamma, bs_put, bs_vega
 
 # Math 4560 base case
 S0, K, R, Q, SIGMA, T = 100.0, 100.0, 0.05, 0.0, 0.25, 1.0
@@ -89,3 +89,16 @@ def test_vega_is_largest_near_the_money():
     strikes = np.array([60.0, 80.0, 100.0, 120.0, 140.0])
     vegas = bs_vega(S0, strikes, R, Q, SIGMA, T)
     assert np.argmax(vegas) == 2
+
+
+@pytest.mark.parametrize("kind", ["call", "put"])
+def test_gamma_matches_a_finite_difference_of_delta(kind):
+    h = 1e-4
+    bumped = (bs_delta(S0 + h, K, R, Q, SIGMA, T, kind) - bs_delta(S0 - h, K, R, Q, SIGMA, T, kind)) / (2 * h)
+    assert bs_gamma(S0, K, R, Q, SIGMA, T) == pytest.approx(bumped, abs=1e-8)
+
+
+def test_gamma_and_vega_are_linked():
+    # Both come from phi(d1): vega = gamma * S^2 * sigma * T.
+    gamma = bs_gamma(S0, K, R, Q, SIGMA, T)
+    assert bs_vega(S0, K, R, Q, SIGMA, T) == pytest.approx(gamma * S0**2 * SIGMA * T, rel=1e-12)
