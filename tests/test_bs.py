@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from pricers.bs import bs_call, bs_delta, bs_gamma, bs_put, bs_vega
+from pricers.bs import bs_call, bs_delta, bs_gamma, bs_put, bs_theta, bs_vega
 
 # Math 4560 base case
 S0, K, R, Q, SIGMA, T = 100.0, 100.0, 0.05, 0.0, 0.25, 1.0
@@ -102,3 +102,23 @@ def test_gamma_and_vega_are_linked():
     # Both come from phi(d1): vega = gamma * S^2 * sigma * T.
     gamma = bs_gamma(S0, K, R, Q, SIGMA, T)
     assert bs_vega(S0, K, R, Q, SIGMA, T) == pytest.approx(gamma * S0**2 * SIGMA * T, rel=1e-12)
+
+
+@pytest.mark.parametrize("kind, pricer", [("call", bs_call), ("put", bs_put)])
+def test_theta_matches_a_finite_difference(kind, pricer):
+    h = 1e-5
+    q = 0.02
+    bumped = -(pricer(S0, K, R, q, SIGMA, T + h) - pricer(S0, K, R, q, SIGMA, T - h)) / (2 * h)
+    assert bs_theta(S0, K, R, q, SIGMA, T, kind) == pytest.approx(bumped, abs=1e-6)
+
+
+@pytest.mark.parametrize("kind, pricer", [("call", bs_call), ("put", bs_put)])
+def test_greeks_satisfy_the_black_scholes_equation(kind, pricer):
+    # theta + (r - q) S delta + 1/2 sigma^2 S^2 gamma = r V
+    q = 0.02
+    lhs = (
+        bs_theta(S0, K, R, q, SIGMA, T, kind)
+        + (R - q) * S0 * bs_delta(S0, K, R, q, SIGMA, T, kind)
+        + 0.5 * SIGMA**2 * S0**2 * bs_gamma(S0, K, R, q, SIGMA, T)
+    )
+    assert lhs == pytest.approx(R * pricer(S0, K, R, q, SIGMA, T), abs=1e-10)

@@ -54,3 +54,19 @@ def bs_gamma(S, K, r, q, sigma, T):
     """Sensitivity of delta to the spot: e^{-qT} phi(d1) / (S sigma sqrt(T)), the same for calls and puts."""
     d1, _ = _d1_d2(S, K, r, q, sigma, T)
     return np.exp(-q * T) * norm.pdf(d1) / (S * sigma * np.sqrt(T))
+
+
+def bs_theta(S, K, r, q, sigma, T, kind="call"):
+    """Change in price per year of calendar time passing (minus the derivative in T).
+
+    call: -S e^{-qT} phi(d1) sigma / (2 sqrt T) - r K e^{-rT} N(d2)  + q S e^{-qT} N(d1)
+    put:  -S e^{-qT} phi(d1) sigma / (2 sqrt T) + r K e^{-rT} N(-d2) - q S e^{-qT} N(-d1)
+    Divide by 365 for the change per day.
+    """
+    d1, d2 = _d1_d2(S, K, r, q, sigma, T)
+    decay = -S * np.exp(-q * T) * norm.pdf(d1) * sigma / (2 * np.sqrt(T))
+    if kind == "call":
+        return decay - r * K * np.exp(-r * T) * norm.cdf(d2) + q * S * np.exp(-q * T) * norm.cdf(d1)
+    if kind == "put":
+        return decay + r * K * np.exp(-r * T) * norm.cdf(-d2) - q * S * np.exp(-q * T) * norm.cdf(-d1)
+    raise ValueError(f"kind must be 'call' or 'put', got {kind!r}")
