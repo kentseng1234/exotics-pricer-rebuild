@@ -1,0 +1,42 @@
+"""Monte Carlo engine: geometric Brownian motion paths and a price-with-error helper."""
+
+import numpy as np
+
+
+def simulate_gbm(S0, r, q, sigma, T, n_steps, n_paths, seed, antithetic=True):
+    """Simulate log-prices of a GBM under the risk-neutral measure.
+
+    Returns an array of shape (n_paths, n_steps + 1). Column 0 is log(S0) on every path;
+    column i is the log-price at time i * T / n_steps.
+
+    Each step adds (r - q - sigma^2 / 2) dt + sigma sqrt(dt) Z with Z standard normal.
+    With antithetic=True the normals for the second half of the paths are the negatives
+    of the first half, so path i and path i + n_paths / 2 are mirror images.
+    """
+    if antithetic and n_paths % 2:
+        raise ValueError("n_paths must be even when antithetic=True")
+    rng = np.random.default_rng(seed)
+    dt = T / n_steps
+    if antithetic:
+        half = rng.standard_normal((n_paths // 2, n_steps))
+        z = np.vstack([half, -half])
+    else:
+        z = rng.standard_normal((n_paths, n_steps))
+    increments = (r - q - 0.5 * sigma**2) * dt + sigma * np.sqrt(dt) * z
+    log_paths = np.empty((n_paths, n_steps + 1))
+    log_paths[:, 0] = np.log(S0)
+    log_paths[:, 1:] = np.log(S0) + np.cumsum(increments, axis=1)
+    return log_paths
+
+
+def mc_estimate(values, discount=1.0, antithetic=True):
+    """Discounted mean of per-path values and its standard error.
+
+    With antithetic paths the two halves are not independent, so the error is computed
+    from the n_paths / 2 averages of each mirror pair, which are independent.
+    """
+    values = discount * np.asarray(values, dtype=float)
+    if antithetic:
+        n = len(values) // 2
+        values = 0.5 * (values[:n] + values[n:])
+    return values.mean(), values.std(ddof=1) / np.sqrt(len(values))

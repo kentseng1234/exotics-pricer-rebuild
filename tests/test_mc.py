@@ -1,0 +1,55 @@
+import numpy as np
+import pytest
+
+from pricers.bs import bs_put
+from pricers.mc import mc_estimate, simulate_gbm
+
+S0, K, R, Q, SIGMA, T = 100.0, 100.0, 0.05, 0.0, 0.25, 1.0
+
+
+def test_paths_have_the_right_shape_and_start_at_spot():
+    paths = simulate_gbm(S0, R, Q, SIGMA, T, n_steps=12, n_paths=1000, seed=1)
+    assert paths.shape == (1000, 13)
+    assert np.all(paths[:, 0] == np.log(S0))
+
+
+def test_antithetic_paths_are_mirror_images():
+    paths = simulate_gbm(S0, R, Q, SIGMA, T, n_steps=5, n_paths=10, seed=1)
+    drift = (R - Q - 0.5 * SIGMA**2) * np.arange(6) * T / 5
+    shock = paths - np.log(S0) - drift
+    np.testing.assert_allclose(shock[:5], -shock[5:], atol=1e-12)
+
+
+def test_same_seed_gives_same_paths():
+    a = simulate_gbm(S0, R, Q, SIGMA, T, 10, 100, seed=7)
+    b = simulate_gbm(S0, R, Q, SIGMA, T, 10, 100, seed=7)
+    np.testing.assert_array_equal(a, b)
+
+
+def test_odd_path_count_rejected_with_antithetic():
+    with pytest.raises(ValueError):
+        simulate_gbm(S0, R, Q, SIGMA, T, 10, 101, seed=1)
+
+
+@pytest.mark.parametrize("q", [0.0, 0.02])
+def test_mean_terminal_price_is_the_forward(q):
+    paths = simulate_gbm(S0, R, q, SIGMA, T, n_steps=1, n_paths=200_000, seed=2)
+    mean, se = mc_estimate(np.exp(paths[:, -1]))
+    assert abs(mean - S0 * np.exp((R - q) * T)) < 2 * se
+
+
+def test_vanilla_put_matches_black_scholes():
+    paths = simulate_gbm(S0, R, Q, SIGMA, T, n_steps=1, n_paths=200_000, seed=3)
+    payoff = np.maximum(K - np.exp(paths[:, -1]), 0.0)
+    price, se = mc_estimate(payoff, discount=np.exp(-R * T))
+    assert abs(price - bs_put(S0, K, R, Q, SIGMA, T)) < 2 * se
+    assert se < 0.02
+
+
+def test_quadrupling_paths_halves_the_error():
+    def put_se(n):
+        paths = simulate_gbm(S0, R, Q, SIGMA, T, 1, n, seed=4)
+        return mc_estimate(np.maximum(K - np.exp(paths[:, -1]), 0.0), np.exp(-R * T))[1]
+
+    ratio = put_se(400_000) / put_se(100_000)
+    assert ratio == pytest.approx(0.5, abs=0.03)
