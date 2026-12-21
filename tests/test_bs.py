@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from pricers.bs import bs_call, bs_delta, bs_gamma, bs_put, bs_theta, bs_vega
+from pricers.bs import bs_call, bs_delta, bs_gamma, bs_put, bs_rho, bs_theta, bs_vega
 
 # Math 4560 base case
 S0, K, R, Q, SIGMA, T = 100.0, 100.0, 0.05, 0.0, 0.25, 1.0
@@ -122,3 +122,16 @@ def test_greeks_satisfy_the_black_scholes_equation(kind, pricer):
         + 0.5 * SIGMA**2 * S0**2 * bs_gamma(S0, K, R, q, SIGMA, T)
     )
     assert lhs == pytest.approx(R * pricer(S0, K, R, q, SIGMA, T), abs=1e-10)
+
+
+@pytest.mark.parametrize("kind, pricer", [("call", bs_call), ("put", bs_put)])
+def test_rho_matches_a_finite_difference(kind, pricer):
+    h = 1e-6
+    bumped = (pricer(S0, K, R + h, Q, SIGMA, T) - pricer(S0, K, R - h, Q, SIGMA, T)) / (2 * h)
+    assert bs_rho(S0, K, R, Q, SIGMA, T, kind) == pytest.approx(bumped, abs=1e-5)
+
+
+def test_call_rho_minus_put_rho_comes_from_parity():
+    # call - put = S e^{-qT} - K e^{-rT}, and the derivative in r is K T e^{-rT}.
+    gap = bs_rho(S0, K, R, Q, SIGMA, T, "call") - bs_rho(S0, K, R, Q, SIGMA, T, "put")
+    assert gap == pytest.approx(K * T * np.exp(-R * T), abs=1e-10)
