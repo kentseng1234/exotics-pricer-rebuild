@@ -4,6 +4,17 @@
 
 A pricing engine, written in Python from a blank folder, for three exotic equity options: a floating-strike lookback put, a ratchet put, and an autocallable note. Each is priced with up to three methods (Black-Scholes, a CRR binomial tree extended with a running-maximum state, and Monte Carlo), and each pricer is pinned by tests to a known answer. The thread running through the project: a vanilla option's value depends only on where the stock ends, so Black-Scholes is a formula; once the payoff depends on the path, the formula goes away, the tree needs extra state, and eventually only simulation works.
 
+## What's implemented
+
+| Module | Contents |
+|---|---|
+| `pricers/bs.py` | Black-Scholes call and put with dividend yield, plus delta, gamma, vega, theta and rho |
+| `pricers/mc.py` | GBM path simulator with antithetic variates; `mc_estimate` returns (price, standard error) |
+| `pricers/tree.py` | CRR binomial tree for European and American calls and puts |
+| `pricers/lookback.py` | Closed-form floating-strike lookback put (Goldman-Sosin-Gatto, continuous monitoring) |
+
+Base case throughout: S0 = 100, K = 100, r = 5%, sigma = 25%, T = 1 year, no dividends. Call 12.34, put 7.46, lookback put 18.72.
+
 ## Running the tests
 
 ```bash
