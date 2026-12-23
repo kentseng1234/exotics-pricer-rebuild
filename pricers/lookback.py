@@ -3,6 +3,8 @@
 import numpy as np
 from scipy.stats import norm
 
+from pricers.mc import mc_estimate, simulate_gbm
+
 # How far q is moved away from r when they are (almost) equal, to avoid dividing by zero.
 _RATE_NUDGE = 1e-6
 
@@ -45,3 +47,18 @@ def lookback_put_closed_form(S0, r, q, sigma, T, s_max=None):
         + S0 * np.exp(-q * T) * a * norm.cdf(-b2)
         - S0 * np.exp(-q * T) * norm.cdf(b2)
     )
+
+
+def lookback_put_mc(S0, r, q, sigma, T, n_fixings, n_paths, seed):
+    """Monte Carlo price of a floating-strike lookback put with discrete monitoring.
+
+    The maximum is taken over S0 and the n_fixings equally spaced dates T/n, 2T/n, ..., T.
+    Payoff max(S) - S_T, discounted and averaged. Returns (price, standard error).
+
+    With one fixing the max is max(S0, S_T), so the payoff is max(S0 - S_T, 0): an
+    at-the-money European put. More fixings can only raise the max, and as the
+    number of fixings grows the price climbs towards the continuous closed form.
+    """
+    log_paths = simulate_gbm(S0, r, q, sigma, T, n_fixings, n_paths, seed)
+    payoff = np.exp(log_paths.max(axis=1)) - np.exp(log_paths[:, -1])
+    return mc_estimate(payoff, discount=np.exp(-r * T))

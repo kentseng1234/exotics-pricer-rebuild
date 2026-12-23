@@ -11,7 +11,7 @@ A pricing engine, written in Python from a blank folder, for three exotic equity
 | `pricers/bs.py` | Black-Scholes call and put with dividend yield, plus delta, gamma, vega, theta and rho |
 | `pricers/mc.py` | GBM path simulator with antithetic variates; `mc_estimate` returns (price, standard error) |
 | `pricers/tree.py` | CRR binomial tree for European and American calls and puts |
-| `pricers/lookback.py` | Closed-form floating-strike lookback put (Goldman-Sosin-Gatto, continuous monitoring) |
+| `pricers/lookback.py` | Floating-strike lookback put: closed form (Goldman-Sosin-Gatto, continuous monitoring) and Monte Carlo with discrete fixings |
 
 Base case throughout: S0 = 100, K = 100, r = 5%, sigma = 25%, T = 1 year, no dividends. Call 12.34, put 7.46, lookback put 18.72.
 

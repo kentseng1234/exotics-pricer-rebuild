@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from pricers.bs import bs_put
-from pricers.lookback import lookback_put_closed_form
+from pricers.lookback import lookback_put_closed_form, lookback_put_mc
 
 S0, R, Q, SIGMA, T = 100.0, 0.05, 0.0, 0.25, 1.0
 
@@ -51,3 +51,27 @@ def test_rejects_bad_inputs(bad):
     args = {"S0": S0, "r": R, "q": Q, "sigma": SIGMA, "T": T} | bad
     with pytest.raises(ValueError):
         lookback_put_closed_form(**args)
+
+
+def test_one_fixing_is_the_at_the_money_put():
+    # max(S0, S_T) - S_T = max(S0 - S_T, 0)
+    price, se = lookback_put_mc(S0, R, Q, SIGMA, T, n_fixings=1, n_paths=200_000, seed=11)
+    assert abs(price - bs_put(S0, S0, R, Q, SIGMA, T)) < 2 * se
+
+
+def test_price_rises_with_the_number_of_fixings():
+    prices = [lookback_put_mc(S0, R, Q, SIGMA, T, n, 50_000, seed=11)[0] for n in (1, 2, 4, 12, 52)]
+    assert all(a < b for a, b in zip(prices, prices[1:]))
+
+
+def test_monthly_fixings():
+    price, se = lookback_put_mc(S0, R, Q, SIGMA, T, n_fixings=12, n_paths=200_000, seed=11)
+    assert abs(price - 14.29) < 3 * se
+
+
+def test_daily_fixings_sit_below_the_continuous_formula():
+    price, se = lookback_put_mc(S0, R, Q, SIGMA, T, n_fixings=252, n_paths=100_000, seed=11)
+    closed = lookback_put_closed_form(S0, R, Q, SIGMA, T)
+    assert abs(price - 17.67) < 3 * se
+    assert price + 3 * se < closed
+    assert 1 - price / closed == pytest.approx(0.056, abs=0.003)
