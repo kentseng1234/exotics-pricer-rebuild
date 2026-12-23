@@ -49,16 +49,32 @@ def lookback_put_closed_form(S0, r, q, sigma, T, s_max=None):
     )
 
 
-def lookback_put_mc(S0, r, q, sigma, T, n_fixings, n_paths, seed):
-    """Monte Carlo price of a floating-strike lookback put with discrete monitoring.
+def lookback_put_mc(S0, r, q, sigma, T, n_fixings, n_paths, seed, bridge=False):
+    """Monte Carlo price of a floating-strike lookback put. Returns (price, standard error).
 
-    The maximum is taken over S0 and the n_fixings equally spaced dates T/n, 2T/n, ..., T.
-    Payoff max(S) - S_T, discounted and averaged. Returns (price, standard error).
+    bridge=False: discrete monitoring. The maximum is taken over S0 and the n_fixings
+    equally spaced dates T/n, ..., T. With one fixing the max is max(S0, S_T), so the
+    payoff is max(S0 - S_T, 0): an at-the-money European put. More fixings raise the max.
 
-    With one fixing the max is max(S0, S_T), so the payoff is max(S0 - S_T, 0): an
-    at-the-money European put. More fixings can only raise the max, and as the
-    number of fixings grows the price climbs towards the continuous closed form.
+    bridge=True: continuous monitoring. Between consecutive grid log-prices a and b, a
+    distance dt apart, the path is a Brownian bridge, and the maximum of a Brownian bridge
+    has a known distribution. Sampling U uniform on (0, 1),
+
+        segment max = (a + b + sqrt((b - a)^2 - 2 sigma^2 dt log U)) / 2
+
+    is an exact draw of that maximum. Taking the largest segment max over the path gives
+    the true running max, so the price matches the closed form at any grid size.
     """
     log_paths = simulate_gbm(S0, r, q, sigma, T, n_fixings, n_paths, seed)
-    payoff = np.exp(log_paths.max(axis=1)) - np.exp(log_paths[:, -1])
+    if bridge:
+        a, b = log_paths[:, :-1], log_paths[:, 1:]
+        dt = T / n_fixings
+        # A separate stream for the uniforms, so the paths are the same with or without the bridge.
+        u = np.random.default_rng([seed, 1]).random(a.shape)
+        u = 1.0 - u  # in (0, 1], so log(u) is finite
+        segment_max = 0.5 * (a + b + np.sqrt((b - a) ** 2 - 2.0 * sigma**2 * dt * np.log(u)))
+        log_max = segment_max.max(axis=1)
+    else:
+        log_max = log_paths.max(axis=1)
+    payoff = np.exp(log_max) - np.exp(log_paths[:, -1])
     return mc_estimate(payoff, discount=np.exp(-r * T))
