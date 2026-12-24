@@ -13,6 +13,11 @@ def simulate_gbm(S0, r, q, sigma, T, n_steps, n_paths, seed, antithetic=True):
     With antithetic=True the normals for the second half of the paths are the negatives
     of the first half, so path i and path i + n_paths / 2 are mirror images.
     """
+    for name, value in (("n_steps", n_steps), ("n_paths", n_paths)):
+        if not isinstance(value, (int, np.integer)) or value < 1:
+            raise ValueError(f"{name} must be a positive integer, got {value!r}")
+    if sigma < 0 or T <= 0:
+        raise ValueError(f"need sigma >= 0 and T > 0, got sigma={sigma}, T={T}")
     if antithetic and n_paths % 2:
         raise ValueError("n_paths must be even when antithetic=True")
     rng = np.random.default_rng(seed)

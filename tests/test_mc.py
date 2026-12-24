@@ -53,3 +53,13 @@ def test_quadrupling_paths_halves_the_error():
 
     ratio = put_se(400_000) / put_se(100_000)
     assert ratio == pytest.approx(0.5, abs=0.03)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [{"n_steps": 0}, {"n_steps": 2.5}, {"n_paths": -10}, {"n_paths": 100.0}, {"T": 0.0}, {"sigma": -0.1}],
+)
+def test_rejects_bad_grid_and_inputs(bad):
+    args = {"S0": S0, "r": R, "q": Q, "sigma": SIGMA, "T": T, "n_steps": 10, "n_paths": 100, "seed": 1} | bad
+    with pytest.raises(ValueError):
+        simulate_gbm(**args)
