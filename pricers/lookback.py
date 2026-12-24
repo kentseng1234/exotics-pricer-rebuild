@@ -4,6 +4,7 @@ import numpy as np
 from scipy.stats import norm
 
 from pricers.mc import mc_estimate, simulate_gbm
+from pricers.tree import crr_params
 
 # How far q is moved away from r when they are (almost) equal, to avoid dividing by zero.
 _RATE_NUDGE = 1e-6
@@ -78,3 +79,39 @@ def lookback_put_mc(S0, r, q, sigma, T, n_fixings, n_paths, seed, bridge=False):
         log_max = log_paths.max(axis=1)
     payoff = np.exp(log_max) - np.exp(log_paths[:, -1])
     return mc_estimate(payoff, discount=np.exp(-r * T))
+
+
+def lookback_put_tree(S0, r, q, sigma, T, n):
+    """Floating-strike lookback put on an n-step CRR tree with a running-maximum state.
+
+    A node after i steps is (j, k): j up-moves so far, stock S = S0 u^(2j - i), and running
+    max M = S0 u^k. Since M >= S0 and M >= S, k runs from max(0, 2j - i) up to i.
+
+    From (i, j, k):
+      up-move   -> (j + 1, max(k, 2j + 1 - i))   the new price exponent is 2j + 1 - i
+      down-move -> (j, k)                          the max cannot rise on a down-move
+
+    Terminal value is M - S. Each backward step is one numpy expression over the whole
+    (j, k) grid, using fancy indexing for the up-move lookup. Combinations of (j, k) that
+    can't occur are computed too but never feed a reachable node, so they are harmless.
+
+    Note: the tree monitors the max at every step, but a lattice walk's max is biased high
+    compared with a Gaussian walk observed on the same dates, so an n-step tree is worth a
+    little more than an n-fixing Monte Carlo contract.
+    """
+    if n < 1:
+        raise ValueError(f"n must be at least 1, got {n}")
+    _, u, _, p, disc = crr_params(r, q, sigma, T, n)
+
+    j = np.arange(n + 1)[:, None]
+    k = np.arange(n + 1)[None, :]
+    values = S0 * u**k - S0 * u ** (2 * j - n)  # shape (n + 1, n + 1), indexed [j, k]
+
+    for i in range(n - 1, -1, -1):
+        j = np.arange(i + 1)[:, None]
+        k = np.arange(i + 1)[None, :]
+        k_up = np.maximum(k, 2 * j + 1 - i)
+        up = values[j + 1, k_up]
+        down = values[j, k]
+        values = disc * (p * up + (1 - p) * down)  # shape (i + 1, i + 1)
+    return values[0, 0]

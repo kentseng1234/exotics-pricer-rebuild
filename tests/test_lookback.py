@@ -1,8 +1,11 @@
+import itertools
+
 import numpy as np
 import pytest
 
 from pricers.bs import bs_put
-from pricers.lookback import lookback_put_closed_form, lookback_put_mc
+from pricers.lookback import lookback_put_closed_form, lookback_put_mc, lookback_put_tree
+from pricers.tree import crr_params, crr_vanilla
 
 S0, R, Q, SIGMA, T = 100.0, 0.05, 0.0, 0.25, 1.0
 
@@ -94,3 +97,41 @@ def test_bridge_max_is_never_below_the_grid_max():
     plain, _ = lookback_put_mc(S0, R, Q, SIGMA, T, 12, 20_000, seed=5)
     bridged, _ = lookback_put_mc(S0, R, Q, SIGMA, T, 12, 20_000, seed=5, bridge=True)
     assert bridged > plain
+
+
+def test_tree_one_step_is_the_at_the_money_put():
+    # Up: M = S = S0 u, payoff 0. Down: M = S0, S = S0 d, payoff S0 - S0 d.
+    assert lookback_put_tree(S0, R, Q, SIGMA, T, 1) == pytest.approx(
+        crr_vanilla(S0, S0, R, Q, SIGMA, T, 1), abs=1e-12
+    )
+
+
+@pytest.mark.parametrize("n", [3, 8])
+def test_tree_matches_brute_force_over_every_path(n):
+    # Enumerate all 2^n up/down sequences, weight by probability, and average M - S.
+    _, u, d, p, disc = crr_params(R, Q, SIGMA, T, n)
+    expected = 0.0
+    for moves in itertools.product((0, 1), repeat=n):
+        prices = S0 * np.cumprod([u if m else d for m in moves])
+        payoff = max(S0, prices.max()) - prices[-1]
+        expected += p ** sum(moves) * (1 - p) ** (n - sum(moves)) * payoff
+    expected *= disc**n
+    assert lookback_put_tree(S0, R, Q, SIGMA, T, n) == pytest.approx(expected, abs=1e-10)
+
+
+def test_tree_converges_up_towards_the_formula():
+    closed = lookback_put_closed_form(S0, R, Q, SIGMA, T)
+    p200 = lookback_put_tree(S0, R, Q, SIGMA, T, 200)
+    p800 = lookback_put_tree(S0, R, Q, SIGMA, T, 800)
+    assert p200 == pytest.approx(17.7, abs=0.05)
+    assert p800 == pytest.approx(18.2, abs=0.05)
+    assert p200 < p800 < closed
+
+
+def test_52_step_tree_is_worth_more_than_52_fixings():
+    # A lattice walk's max is biased high relative to a Gaussian walk on the same dates.
+    tree = lookback_put_tree(S0, R, Q, SIGMA, T, 52)
+    mc, se = lookback_put_mc(S0, R, Q, SIGMA, T, 52, 200_000, seed=11)
+    assert tree == pytest.approx(16.79, abs=0.01)
+    assert abs(mc - 16.47) < 3 * se
+    assert tree > mc + 3 * se
