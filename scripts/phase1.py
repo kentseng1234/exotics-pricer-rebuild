@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker
 import numpy as np
 
-from pricers.lookback import lookback_put_closed_form, lookback_put_tree
+from pricers.lookback import lookback_put_closed_form, lookback_put_mc, lookback_put_tree
 
 # Base case
 S0, R, Q, SIGMA, T = 100.0, 0.05, 0.0, 0.25, 1.0
@@ -86,10 +86,58 @@ def plot_tree_convergence(closed):
     return path
 
 
+def plot_mc_convergence(closed):
+    """Monte Carlo price (Brownian bridge, so continuous monitoring) against the number of
+    paths, with a 95% confidence band. The band narrows like 1 / sqrt(paths)."""
+    n_paths = np.unique((np.geomspace(1_000, 512_000, 19) // 2 * 2).astype(int))
+    results = [lookback_put_mc(S0, R, Q, SIGMA, T, 12, int(n), seed=2026, bridge=True) for n in n_paths]
+    prices = np.array([p for p, _ in results])
+    half_width = 1.96 * np.array([se for _, se in results])
+
+    fig, ax = plt.subplots(figsize=(8, 4.5), dpi=150)
+    ax.fill_between(n_paths, prices - half_width, prices + half_width, color=BLUE_LIGHT, linewidth=0)
+    ax.plot(n_paths, prices, color=BLUE, linewidth=2, marker="o", markersize=4)
+    reference_line(ax, closed, "Closed form")
+    ax.set_xscale("log")
+    ax.set_xticks([1_000, 4_000, 16_000, 64_000, 256_000])
+    ax.set_xticklabels(["1k", "4k", "16k", "64k", "256k"])
+    ax.minorticks_off()
+    ax.annotate(
+        "95% band",
+        xy=(n_paths[2], prices[2] - half_width[2]),
+        xytext=(0, -16),
+        textcoords="offset points",
+        ha="center",
+        color=INK_SECONDARY,
+        fontsize=9,
+    )
+    ax.annotate(
+        f"{n_paths[-1] // 1000}k paths: {prices[-1]:.2f} ± {half_width[-1]:.2f}",
+        xy=(n_paths[-1], prices[-1]),
+        xytext=(0, -28),
+        textcoords="offset points",
+        ha="right",
+        color=INK,
+        fontsize=9,
+    )
+    style(
+        ax,
+        "Monte Carlo lookback put (Brownian bridge): error shrinks like 1/\u221an",
+        "Simulated paths (log scale)",
+        "Price",
+    )
+    fig.tight_layout()
+    path = OUT / "phase1_mc_convergence.png"
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     closed = lookback_put_closed_form(S0, R, Q, SIGMA, T)
     print(plot_tree_convergence(closed))
+    print(plot_mc_convergence(closed))
 
 
 if __name__ == "__main__":
