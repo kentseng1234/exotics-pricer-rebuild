@@ -133,11 +133,53 @@ def plot_mc_convergence(closed):
     return path
 
 
+def plot_monitoring_frequency(closed):
+    """Discrete-monitoring Monte Carlo price against the number of fixings, with the
+    continuous closed form as the ceiling it approaches but never reaches."""
+    fixings = [1, 2, 4, 12, 52, 252]
+    results = [
+        lookback_put_mc(S0, R, Q, SIGMA, T, n, 200_000 if n < 252 else 100_000, seed=2026) for n in fixings
+    ]
+    prices = np.array([p for p, _ in results])
+    half_width = 1.96 * np.array([se for _, se in results])
+
+    fig, ax = plt.subplots(figsize=(8, 4.5), dpi=150)
+    ax.errorbar(
+        fixings, prices, yerr=half_width, color=BLUE, linewidth=2, marker="o", markersize=6,
+        capsize=0, elinewidth=1.5,
+    )
+    reference_line(ax, closed, "Continuous monitoring (closed form)")
+    labels = {1: "1 (= ATM put)", 2: "Semi-annual", 4: "Quarterly", 12: "Monthly", 52: "Weekly", 252: "Daily"}
+    for n, price in zip(fixings, prices):
+        ax.annotate(
+            f"{price:.2f}", xy=(n, price), xytext=(8, -12), textcoords="offset points",
+            color=INK, fontsize=9,
+        )
+    ax.set_xscale("log")
+    ax.set_xticks(fixings)
+    ax.set_xticklabels([labels[n] for n in fixings])
+    ax.minorticks_off()
+    ax.set_xlim(0.8, 400)
+    ax.set_ylim(6, 20)
+    style(
+        ax,
+        "Lookback put by monitoring frequency: more fixings, closer to the formula",
+        "Fixings over one year (log scale)",
+        "Price",
+    )
+    fig.tight_layout()
+    path = OUT / "phase1_monitoring_frequency.png"
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     closed = lookback_put_closed_form(S0, R, Q, SIGMA, T)
     print(plot_tree_convergence(closed))
     print(plot_mc_convergence(closed))
+    print(plot_monitoring_frequency(closed))
 
 
 if __name__ == "__main__":
